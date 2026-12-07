@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <title>Mabel and the Midnight Lighthouse — a point and click adventure</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body {
@@ -33,8 +34,8 @@
   #beam { opacity: 0; transition: opacity 1s; }
   #scene.lit #beam { opacity: .85; animation: sweep 5s ease-in-out infinite alternate; transform-origin: 380px 96px; }
   @keyframes sweep { from { transform: rotate(-4deg); } to { transform: rotate(5deg); } }
-  #chestLid { transition: transform .6s; transform-origin: 600px 508px; }
-  #scene.chest-open #chestLid { transform: rotate(-72deg) translate(-6px, -4px); }
+  #chestLid { transition: transform .6s; transform-origin: 542px 506px; }
+  #scene.chest-open #chestLid { transform: rotate(-105deg); }
   #keyGroup { transition: opacity .4s; }
   #scene.key-taken #keyGroup { opacity: 0; }
   #ship { transition: transform 2.5s ease-in-out; }
