@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mabel and the Midnight Lighthouse — a point and click adventure</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: #14101f;
+    font-family: Georgia, "Times New Roman", serif;
+    color: #f3e9d2;
+    display: flex;
+    justify-content: center;
+  }
+  #game { width: 1280px; max-width: 100vw; padding: 10px 12px 14px; }
+  header { text-align: center; padding: 4px 0 8px; }
+  header h1 {
+    font-size: 30px; letter-spacing: 1px; color: #ffd76a;
+    text-shadow: 0 2px 0 #7a2e1d;
+  }
+  header p { font-size: 14px; font-style: italic; color: #c9b8a3; margin-top: 2px; }
+  #stage { position: relative; border: 3px solid #6b4a2f; border-radius: 8px; overflow: hidden; background: #241a3d; }
+  #scene { display: block; width: 100%; height: auto; }
+  .hotspot { cursor: pointer; fill: rgba(255, 215, 106, 0); stroke: rgba(255, 215, 106, 0); stroke-width: 2; stroke-dasharray: 6 5; transition: fill .15s, stroke .15s; }
+  .hotspot:hover, .hotspot:focus { fill: rgba(255, 215, 106, 0.18); stroke: rgba(255, 215, 106, 0.9); outline: none; }
+  .pulse { fill: #ffd76a; animation: pulse 1.6s ease-in-out infinite; pointer-events: none; }
+  @keyframes pulse { 0%, 100% { opacity: .9; r: 5; } 50% { opacity: .35; r: 8; } }
+  #lampBulb { fill: #3a3348; transition: fill .6s; }
+  #scene.lit #lampBulb { fill: #ffe9a3; }
+  #lampGlow { opacity: 0; transition: opacity .8s; }
+  #scene.lit #lampGlow { opacity: 1; }
+  #beam { opacity: 0; transition: opacity 1s; }
+  #scene.lit #beam { opacity: .85; animation: sweep 5s ease-in-out infinite alternate; transform-origin: 380px 96px; }
+  @keyframes sweep { from { transform: rotate(-4deg); } to { transform: rotate(5deg); } }
+  #chestLid { transition: transform .6s; transform-origin: 600px 508px; }
+  #scene.chest-open #chestLid { transform: rotate(-72deg) translate(-6px, -4px); }
+  #keyGroup { transition: opacity .4s; }
+  #scene.key-taken #keyGroup { opacity: 0; }
+  #ship { transition: transform 2.5s ease-in-out; }
+  #scene.lit #ship { transform: translate(-260px, -6px); }
+  #log {
+    position: absolute; top: 10px; left: 10px; width: 250px;
+    background: rgba(20, 14, 34, 0.82); border: 1px solid #8a6a3f; border-radius: 6px;
+    padding: 8px 10px; font-size: 12.5px; line-height: 1.45; color: #e8dcc3;
+  }
+  #log h2 { font-size: 12px; letter-spacing: 2px; text-transform: uppercase; color: #ffd76a; margin-bottom: 4px; }
+  #log li { list-style: none; }
+  #log li + li { margin-top: 2px; }
+  #tooltip {
+    position: absolute; pointer-events: none; z-index: 5;
+    background: #2b1e12; border: 1px solid #ffd76a; color: #ffe9a3;
+    font-size: 14px; padding: 3px 9px; border-radius: 4px; white-space: nowrap;
+  }
+  #ending {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    background: rgba(10, 6, 24, 0.55); z-index: 6;
+  }
+  #ending[hidden] { display: none; }
+  #ending .card {
+    background: #241a3d; border: 2px solid #ffd76a; border-radius: 10px;
+    padding: 26px 34px; text-align: center; max-width: 560px;
+    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.6);
+  }
+  #ending h2 { color: #ffd76a; font-size: 28px; margin-bottom: 10px; }
+  #ending p { font-size: 16px; line-height: 1.5; margin-bottom: 8px; }
+  #ending button {
+    margin-top: 12px; font-family: inherit; font-size: 16px; cursor: pointer;
+    background: #ffd76a; color: #2b1e12; border: none; border-radius: 6px; padding: 9px 22px;
+  }
+  #ending button:hover { background: #ffe9a3; }
+  #dialogue {
+    margin-top: 10px; min-height: 64px; background: #2b2138; border: 1px solid #6b4a2f;
+    border-radius: 8px; padding: 12px 16px; font-size: 18px; line-height: 1.45;
+  }
+  #dialogue .speaker { color: #ffd76a; font-weight: bold; margin-right: 8px; }
+  #dialogue .hint { display: block; font-size: 13px; color: #a99a80; margin-top: 4px; font-style: italic; }
+  #inventory {
+    margin-top: 10px; background: #2b2138; border: 1px solid #6b4a2f; border-radius: 8px;
+    padding: 10px 14px; display: flex; align-items: center; gap: 14px;
+  }
+  #inventory h2 { font-size: 14px; letter-spacing: 2px; text-transform: uppercase; color: #c9b8a3; }
+  .slot {
+    width: 118px; height: 62px; border: 2px dashed #6b4a2f; border-radius: 8px;
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    font-size: 14px; color: #c9b8a3; background: #1d1626; cursor: default;
+  }
+  .slot.filled { border-style: solid; border-color: #ffd76a; color: #f3e9d2; cursor: pointer; background: #33244a; }
+  .slot.selected { outline: 3px solid #ffd76a; background: #4a3568; }
+  .slot svg { flex: none; }
+  #inventory .tip { font-size: 13px; color: #a99a80; font-style: italic; margin-left: auto; }
+</style>
+</head>
+<body>
+<div id="game">
+  <header>
+    <h1>Mabel and the Midnight Lighthouse</h1>
+    <p>A tiny point-and-click adventure &mdash; dusk is falling, and the ships are waiting for the light.</p>
+  </header>
+
+  <div id="stage">
+    <svg id="scene" viewBox="0 0 1280 560" role="img" aria-label="A lighthouse lamp room at dusk, with Mabel the keeper, a brass key by the door, a locked sea-chest, and the great dark lamp">
+      <defs>
+        <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#241a3d"/>
+          <stop offset="0.55" stop-color="#6b3a5e"/>
+          <stop offset="1" stop-color="#e8734a"/>
+        </linearGradient>
+        <linearGradient id="sea" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#274b6d"/>
+          <stop offset="1" stop-color="#12263e"/>
+        </linearGradient>
+        <radialGradient id="glow" cx="0.5" cy="0.5" r="0.5">
+          <stop offset="0" stop-color="#ffe9a3" stop-opacity="0.9"/>
+          <stop offset="0.5" stop-color="#ffd76a" stop-opacity="0.35"/>
+          <stop offset="1" stop-color="#ffd76a" stop-opacity="0"/>
+        </radialGradient>
+        <linearGradient id="beamGrad" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stop-color="#ffe9a3" stop-opacity="0.85"/>
+          <stop offset="1" stop-color="#ffe9a3" stop-opacity="0"/>
+        </linearGradient>
+        <linearGradient id="towerStone" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stop-color="#e8dcc3"/>
+          <stop offset="0.5" stop-color="#c9b8a3"/>
+          <stop offset="1" stop-color="#8a7a68"/>
+        </linearGradient>
+      </defs>
+
+      <!-- dusk sky -->
+      <rect x="0" y="0" width="1280" height="380" fill="url(#sky)"/>
+      <g fill="#f3e9d2">
+        <circle cx="90" cy="60" r="2"/><circle cx="210" cy="34" r="1.6"/><circle cx="330" cy="84" r="2"/>
+        <circle cx="520" cy="48" r="1.6"/><circle cx="640" cy="90" r="2"/><circle cx="760" cy="40" r="1.8"/>
+        <circle cx="900" cy="70" r="1.5"/><circle cx="1180" cy="50" r="2"/><circle cx="1230" cy="130" r="1.6"/>
+      </g>
+      <circle cx="1060" cy="86" r="34" fill="#f3e9d2"/>
+      <circle cx="1048" cy="78" r="6" fill="#d8cbb2"/><circle cx="1072" cy="96" r="4" fill="#d8cbb2"/>
+      <g fill="#5e3a5e" opacity="0.8">
+        <ellipse cx="180" cy="120" rx="90" ry="16"/><ellipse cx="240" cy="132" rx="70" ry="12"/>
+        <ellipse cx="820" cy="100" rx="100" ry="15"/><ellipse cx="880" cy="112" rx="70" ry="11"/>
+      </g>
+      <!-- gulls -->
+      <g stroke="#2b1e12" stroke-width="3" fill="none" stroke-linecap="round">
+        <path d="M700 150 q10 -10 20 0 q10 -10 20 0"/>
+        <path d="M770 120 q8 -8 16 0 q8 -8 16 0"/>
+        <path d="M960 170 q8 -8 16 0 q8 -8 16 0"/>
+      </g>
+
+      <!-- sea -->
+      <rect x="0" y="360" width="1280" height="200" fill="url(#sea)"/>
+      <g stroke="#7fb2d9" stroke-width="3" fill="none" opacity="0.55" stroke-linecap="round">
+        <path d="M60 400 q30 -12 60 0 t60 0 t60 0"/>
+        <path d="M700 420 q30 -12 60 0 t60 0 t60 0"/>
+        <path d="M1020 400 q30 -12 60 0 t60 0 t60 0"/>
+        <path d="M300 470 q30 -12 60 0 t60 0 t60 0"/>
+        <path d="M900 500 q30 -12 60 0 t60 0 t60 0"/>
+      </g>
+
+      <!-- the ship Merriweather, waiting out at sea -->
+      <g id="ship">
+        <path d="M950 392 l0 -46 l14 0 l0 46 z" fill="#3a2a1a"/>
+        <path d="M964 348 l0 44 l52 -44 z" fill="#f3e9d2"/>
+        <path d="M950 352 l-48 40 l48 0 z" fill="#e8dcc3"/>
+        <path d="M920 392 q70 26 150 0 l-12 18 q-60 14 -126 0 z" fill="#2b1e12"/>
+        <text x="985" y="386" font-size="13" fill="#ffd76a" font-family="Georgia, serif" font-style="italic">Merriweather</text>
+      </g>
+
+      <!-- rocks -->
+      <g fill="#3a3348">
+        <ellipse cx="120" cy="548" rx="120" ry="26"/>
+        <ellipse cx="1150" cy="552" rx="140" ry="24"/>
+        <ellipse cx="900" cy="556" rx="90" ry="18"/>
+      </g>
+
+      <!-- lighthouse tower -->
+      <polygon points="330,560 300,180 460,180 430,560" fill="url(#towerStone)"/>
+      <g stroke="#8a7a68" stroke-width="2" opacity="0.7">
+        <line x1="306" y1="260" x2="454" y2="260"/><line x1="312" y1="340" x2="448" y2="340"/>
+        <line x1="318" y1="420" x2="442" y2="420"/><line x1="324" y1="500" x2="436" y2="500"/>
+      </g>
+      <!-- door -->
+      <rect x="352" y="452" width="56" height="108" rx="6" fill="#4a2e1e" stroke="#2b1e12" stroke-width="3"/>
+      <circle cx="398" cy="510" r="4" fill="#ffd76a"/>
+      <!-- gallery + lamp room -->
+      <rect x="288" y="150" width="184" height="34" fill="#2b1e12"/>
+      <g stroke="#2b1e12" stroke-width="4">
+        <line x1="296" y1="150" x2="296" y2="128"/><line x1="330" y1="150" x2="330" y2="128"/>
+        <line x1="380" y1="150" x2="380" y2="128"/><line x1="430" y1="150" x2="430" y2="128"/>
+        <line x1="464" y1="150" x2="464" y2="128"/><line x1="292" y1="128" x2="468" y2="128"/>
+      </g>
+      <rect x="312" y="52" width="136" height="78" rx="6" fill="#1d2a3a" stroke="#2b1e12" stroke-width="4"/>
+      <g stroke="#2b1e12" stroke-width="3">
+        <line x1="357" y1="52" x2="357" y2="130"/><line x1="403" y1="52" x2="403" y2="130"/>
+      </g>
+      <polygon points="300,54 460,54 430,22 330,22" fill="#7a2e1d" stroke="#2b1e12" stroke-width="3"/>
+      <circle cx="380" cy="16" r="6" fill="#ffd76a"/>
+
+      <!-- the great lamp + beam -->
+      <polygon id="beam" points="380,96 1280,30 1280,190" fill="url(#beamGrad)"/>
+      <circle id="lampGlow" cx="380" cy="96" r="86" fill="url(#glow)"/>
+      <circle id="lampBulb" cx="380" cy="96" r="26" stroke="#2b1e12" stroke-width="4"/>
+      <circle cx="372" cy="88" r="7" fill="#f3e9d2" opacity="0.5"/>
+
+      <!-- brass key hanging by the door -->
+      <g id="keyGroup">
+        <circle cx="322" cy="452" r="3" fill="#8a6a3f"/>
+        <line x1="322" y1="452" x2="322" y2="466" stroke="#8a6a3f" stroke-width="2"/>
+        <g stroke="#ffd76a" stroke-width="5" fill="none" stroke-linecap="round">
+          <circle cx="322" cy="478" r="9"/>
+          <line x1="322" y1="487" x2="322" y2="516"/>
+          <line x1="322" y1="508" x2="332" y2="508"/>
+          <line x1="322" y1="516" x2="332" y2="516"/>
+        </g>
+      </g>
+
+      <!-- the locked sea-chest -->
+      <g id="chest">
+        <rect x="540" y="508" width="120" height="52" rx="8" fill="#6b4423" stroke="#2b1e12" stroke-width="3"/>
+        <path id="chestLid" d="M540 508 L540 486 Q600 462 660 486 L660 508 Z" fill="#7a4e28" stroke="#2b1e12" stroke-width="3"/>
+        <rect x="592" y="500" width="16" height="20" rx="3" fill="#ffd76a" stroke="#2b1e12" stroke-width="2"/>
+        <rect x="556" y="508" width="8" height="52" fill="#8a6a3f" opacity="0.7"/>
+        <rect x="636" y="508" width="8" height="52" fill="#8a6a3f" opacity="0.7"/>
+      </g>
+
+      <!-- Mabel, the young lighthouse keeper -->
+      <g id="mabel">
+        <ellipse cx="730" cy="552" rx="46" ry="8" fill="#000" opacity="0.3"/>
+        <!-- dress -->
+        <path d="M730 380 L706 470 Q700 520 694 548 L766 548 Q760 520 754 470 Z" fill="#3d5a80"/>
+        <path d="M706 470 L694 548 L766 548 L754 470 Q730 486 706 470 Z" fill="#2f4763"/>
+        <!-- apron -->
+        <path d="M716 420 L744 420 L752 500 L708 500 Z" fill="#f3e9d2"/>
+        <!-- arms -->
+        <path d="M712 396 Q692 430 700 462" stroke="#e8b48a" stroke-width="10" fill="none" stroke-linecap="round"/>
+        <path d="M748 396 Q772 420 776 446" stroke="#e8b48a" stroke-width="10" fill="none" stroke-linecap="round"/>
+        <!-- head -->
+        <circle cx="730" cy="356" r="24" fill="#e8b48a"/>
+        <!-- hair + bun -->
+        <path d="M706 356 Q706 326 730 326 Q754 326 754 356 Q754 340 730 338 Q706 340 706 356" fill="#4a2e1e"/>
+        <circle cx="730" cy="326" r="9" fill="#4a2e1e"/>
+        <!-- shawl -->
+        <path d="M706 384 Q730 372 754 384 L748 410 Q730 400 712 410 Z" fill="#7a2e1d"/>
+        <!-- eyes + smile -->
+        <circle cx="722" cy="354" r="2.6" fill="#2b1e12"/><circle cx="738" cy="354" r="2.6" fill="#2b1e12"/>
+        <path d="M724 366 Q730 371 736 366" stroke="#2b1e12" stroke-width="2" fill="none" stroke-linecap="round"/>
+        <!-- little lantern in her hand -->
+        <g>
+          <rect x="772" y="446" width="16" height="22" rx="3" fill="#2b1e12"/>
+          <rect x="775" y="451" width="10" height="12" fill="#ffd76a"/>
+          <line x1="780" y1="446" x2="780" y2="440" stroke="#2b1e12" stroke-width="2"/>
+        </g>
+        <text x="730" y="330" text-anchor="middle" font-size="13" fill="#ffd76a" font-family="Georgia, serif" font-style="italic">Mabel</text>
+      </g>
+
+      <!-- hotspot overlays (invisible until hovered) -->
+      <circle class="hotspot" data-hotspot="key" data-label="Brass key by the door" cx="322" cy="490" r="34" tabindex="0"/>
+      <circle class="pulse" id="pulse-key" cx="322" cy="490" r="6"/>
+      <circle class="hotspot" data-hotspot="chest" data-label="Locked sea-chest" cx="600" cy="508" r="52" tabindex="0"/>
+      <circle class="pulse" id="pulse-chest" cx="600" cy="480" r="6"/>
+      <circle class="hotspot" data-hotspot="lamp" data-label="The great lamp" cx="380" cy="96" r="52" tabindex="0"/>
+      <circle class="pulse" id="pulse-lamp" cx="380" cy="96" r="6"/>
+    </svg>
+
+    <div id="log">
+      <h2>Ship&rsquo;s Log</h2>
+      <ul id="logList"></ul>
+    </div>
+    <div id="tooltip" hidden></div>
+
+    <div id="ending" hidden>
+      <div class="card">
+        <h2>The light is lit!</h2>
+        <p>The beam sweeps out over the dark water &mdash; and there she is: the <i>Merriweather</i>, turning for home.</p>
+        <p>&ldquo;Come home safe, sailors,&rdquo; Mabel whispers. &ldquo;That&rsquo;s what the light is for.&rdquo;</p>
+        <button id="againBtn" type="button">Play again</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="dialogue">
+    <span class="speaker">Mabel:</span><span id="line"></span>
+    <span class="hint">Click the glowing spots to explore. Click an item in your satchel to hold it, then click something to use it on.</span>
+  </div>
+
+  <div id="inventory">
+    <h2>Satchel</h2>
+    <div class="slot" id="slot-key" data-item="key" tabindex="0"><span>empty</span></div>
+    <div class="slot" id="slot-oil" data-item="oil" tabindex="0"><span>empty</span></div>
+    <span class="tip">Two pockets, two treasures &mdash; if you know where to look.</span>
+  </div>
+</div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
